@@ -23,6 +23,21 @@ MAX_BYTES = 1_048_576
 MAX_SIDE = 1024
 
 
+def check_png(path):
+    with open(path, "rb") as f:
+        head = f.read(33)
+    if head[:8] != b"\x89PNG\r\n\x1a\n":
+        raise SystemExit(f"not a PNG: {path}")
+    if head[12:16] != b"IHDR":
+        raise SystemExit(f"no PNG header: {path}")
+    width, height = struct.unpack(">II", head[16:24])
+    size = os.path.getsize(path)
+    if size > MAX_BYTES:
+        raise SystemExit(f"image is {size} bytes, over the 1 MiB limit")
+    if width > MAX_SIDE or height > MAX_SIDE:
+        raise SystemExit(f"image is {width}x{height}, over the 1024x1024 limit")
+
+
 def check_jpeg(path):
     with open(path, "rb") as f:
         data = f.read()
@@ -54,11 +69,23 @@ def check_jpeg(path):
         raise SystemExit(f"image is {width}x{height}, over the 1024x1024 limit")
 
 
+def check_image(path):
+    """Accept a whole PNG or a whole JPEG, within the size limits."""
+    with open(path, "rb") as f:
+        magic = f.read(8)
+    if magic[:8] == b"\x89PNG\r\n\x1a\n":
+        check_png(path)
+    elif magic[:2] == b"\xff\xd8":
+        check_jpeg(path)
+    else:
+        raise SystemExit(f"not a PNG or JPEG: {path}")
+
+
 def main():
     os.makedirs(OUT, exist_ok=True)
     dest = os.path.join(OUT, "entry.png")
     shutil.copyfile(os.path.join(HERE, "entry.png"), dest)
-    check_jpeg(dest)
+    check_image(dest)
 
 
 if __name__ == "__main__":
